@@ -1,0 +1,1 @@
+"""IT support issue tracker application package."""

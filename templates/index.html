@@ -1,0 +1,579 @@
+{% load static %}
+<!DOCTYPE html>
+<!-- Main application template: login, dashboard, issue record, issue table, and dispatch modal. -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ADB IT Support Manager | Machine Issues Portal</title>
+  <meta name="description" content="ADB IT Support Manager — Record machine issues, track Issue in Progress and Dispatch statuses, and monitor fleet issues across branches." />
+  <meta property="og:title" content="ADB IT Support Manager" />
+  <meta property="og:description" content="ADB IT Support Manager — Record machine issues, track Issue in Progress and Dispatch statuses, and monitor fleet issues across branches." />
+  <meta property="og:type" content="website" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=20261213" />
+</head>
+<body>
+
+
+  <!-- HOME PAGE WITH IT SUPPORT OFFICER LOG IN                  -->
+
+  <section id="home-login-view" class="home-login-page">
+    <div class="home-login-shell">
+      <div class="home-hero-panel">
+        <div class="home-brand-lockup">
+          <span class="home-brand-mark" aria-hidden="true">
+            <svg width="36" height="28" viewBox="0 0 36 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M3 21.5C7.5 18.8 9.8 8.2 19.5 6.0C24.5 5.0 29.0 6.0 33 7.5C28.5 7.7 23.5 9.2 18.5 13.0C13.0 17.2 9.5 20.5 3 21.5Z" fill="#00684B"/>
+              <path d="M3 21.5C9.5 20.5 13.0 17.2 18.5 13.0C23.5 9.2 28.5 7.7 33 7.5C29.5 14.2 24.5 21.2 16.5 23.0C10.5 24.5 6.5 23.2 3 21.5Z" fill="#73BF26"/>
+            </svg>
+          </span>
+          <div class="home-brand-name">ADB IT Support Manager</div>
+        </div>
+
+        <div class="home-hero-copy">
+          <h1 class="home-headline">Centralized Machine Issue Tracker</h1>
+          <p class="home-lead">Record, track, and dispatch branch hardware issues.</p>
+        </div>
+      </div>
+
+      <div class="home-auth-column">
+        <div class="home-login-card">
+          <div class="home-login-header">
+            <p class="section-kicker">Officer Access</p>
+            <h2 class="home-login-title">IT Support Officer Log In</h2>
+          </div>
+
+          <div id="home-login-error" class="auth-error-banner" role="alert" hidden></div>
+
+          <form id="form-home-login" class="home-login-form" novalidate>
+            <div class="form-field">
+              <label for="home-login-identifier" class="field-label">Work Email or Full Name</label>
+              <input
+                type="text"
+                id="home-login-identifier"
+                class="input-control full-width"
+                placeholder="e.g. k.boateng@adb.com.gh"
+                autocomplete="username"
+                required
+              />
+            </div>
+
+            <div class="form-field">
+              <label for="home-login-password" class="field-label">Password</label>
+              <div class="password-input-wrap">
+                <input
+                  type="password"
+                  id="home-login-password"
+                  class="input-control full-width password-field"
+                  placeholder="Enter your password"
+                  autocomplete="current-password"
+                  required
+                />
+                <button type="button" class="password-toggle-btn" data-toggle-pw="home-login-password" aria-label="Show password">Show</button>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary full-width home-login-submit">Log In</button>
+          </form>
+
+          <div class="home-demo-section">
+            <div class="home-demo-header">
+              <span class="home-demo-label">Account Access</span>
+            </div>
+            <p class="mono-muted">Use the login details provided by your administrator.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Top Navigation Header -->
+  <header id="site-header" class="site-header" hidden>
+    <div class="header-inner">
+      <a href="#issue" class="brand-link" id="brand-home-link">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="32" height="24" viewBox="0 0 36 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M3 21.5C7.5 18.8 9.8 8.2 19.5 6.0C24.5 5.0 29.0 6.0 33 7.5C28.5 7.7 23.5 9.2 18.5 13.0C13.0 17.2 9.5 20.5 3 21.5Z" fill="#00684B"/>
+            <path d="M3 21.5C9.5 20.5 13.0 17.2 18.5 13.0C23.5 9.2 28.5 7.7 33 7.5C29.5 14.2 24.5 21.2 16.5 23.0C10.5 24.5 6.5 23.2 3 21.5Z" fill="#73BF26"/>
+          </svg>
+        </span>
+        <span class="brand-title">ADB IT Support Manager</span>
+      </a>
+
+      <nav class="main-nav" aria-label="Primary Navigation">
+        <button type="button" data-nav="issue" class="nav-tab is-active">DASHBOARD</button>
+        <button type="button" data-nav="inventory" class="nav-tab">MACHINE ISSUES</button>
+      </nav>
+
+      <div class="header-actions">
+        <button
+          type="button"
+          id="btn-officer-account"
+          class="officer-slot-btn"
+          aria-haspopup="dialog"
+          aria-controls="modal-officer-account"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+          <span id="header-officer-name" class="officer-slot-name">IT Support Officer</span>
+          <span class="officer-slot-action">Account</span>
+        </button>
+        <button
+          type="button"
+          id="mobile-menu-toggle"
+          class="mobile-menu-btn"
+          aria-expanded="false"
+          aria-controls="mobile-nav-drawer"
+          aria-label="Toggle navigation menu"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="mobile-nav-drawer" class="mobile-nav-drawer" hidden>
+      <button type="button" data-nav="issue" class="mobile-nav-tab is-active">DASHBOARD</button>
+      <button type="button" data-nav="inventory" class="mobile-nav-tab">MACHINE  ISSUES</button>
+      <button type="button" id="mobile-btn-officer-account" class="mobile-nav-tab mobile-officer-tab">IT Support Officer Account</button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main id="app-workspace" class="workspace" hidden>
+
+  
+    <!-- VIEW 1: DASHBOARD (STAGE COUNTS & FLEET STATISTICS)       -->
+  
+    <section id="view-issue" class="view-section" hidden>
+      <div class="section-intro section-intro-split">
+        <div>
+          <p class="section-kicker">ADB IT Support Manager</p>
+          <h1 class="page-heading">Dashboard</h1>
+        </div>
+        <div class="dashboard-intro-controls">
+          <button type="button" id="btn-add-issue-from-dashboard" class="btn btn-primary">Add Machine Issue</button>
+          <div class="branch-picker-wrap">
+            <label for="issue-branch-filter-toggle" class="branch-picker-label">Branch</label>
+            <input type="hidden" id="issue-branch-filter" value="ALL" />
+            <div class="branch-search-dropdown" data-branch-dropdown="issue-branch-filter">
+              <button type="button" id="issue-branch-filter-toggle" class="branch-dropdown-toggle" aria-expanded="false" aria-haspopup="listbox" aria-controls="issue-branch-filter-options">
+                <span data-branch-label>All Branches (Bank-Wide)</span>
+                <span aria-hidden="true">▾</span>
+              </button>
+              <div class="branch-dropdown-panel" hidden>
+                <input
+                  type="search"
+                  class="input-control branch-dropdown-search"
+                  placeholder="Search branches..."
+                  aria-label="Search dashboard branches"
+                  autocomplete="off"
+                />
+                <div id="issue-branch-filter-options" class="branch-dropdown-options" role="listbox" aria-label="Branches"></div>
+              </div>
+            </div>
+          </div>
+          <button type="button" id="btn-issue-my-issues" class="btn btn-secondary btn-filter-toggle" aria-pressed="false" hidden>My Issues</button>
+          <button type="button" id="btn-view-issues-dashboard" class="btn btn-primary">Machine Issues</button>
+        </div>
+      </div>
+
+      <article class="panel stage-summary-panel">
+        <div class="panel-header panel-header-wrap">
+          <div>
+            <h2 class="panel-title">Issues by Stage</h2>
+            <p id="issue-stage-subtitle" class="panel-subtitle">Number of issues in each stage across all branches</p>
+          </div>
+          <button type="button" id="btn-open-dashboard-from-stages" class="btn btn-secondary btn-sm">Open Machine Issues</button>
+        </div>
+
+        <div id="issue-stage-cards" class="stage-cards-grid"></div>
+      </article>
+
+      <div class="dashboard-stats-grid">
+        <article class="panel dashboard-stat-panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Top 5 Issues by Hardware Type</h2>
+              <p class="panel-subtitle">Click a hardware type to view matching machine issues</p>
+            </div>
+          </div>
+          <div id="dashboard-hardware-stats" class="stat-list"></div>
+        </article>
+
+        <article class="panel dashboard-stat-panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Top 5 Issues by Region</h2>
+              <p class="panel-subtitle">Regional distribution of machine issues</p>
+            </div>
+          </div>
+          <div id="dashboard-region-stats" class="region-stat-content"></div>
+        </article>
+
+        <article class="panel dashboard-stat-panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Top 5 Issues by Branch</h2>
+              <p class="panel-subtitle">Click a branch to filter open and dispatched issues</p>
+            </div>
+          </div>
+          <div id="dashboard-branch-stats" class="stat-list"></div>
+        </article>
+      </div>
+    </section>
+
+  
+    <!-- VIEW 2: ADD MACHINE ISSUE (RECORD MACHINE ISSUE FORM)     -->
+  
+    <section id="view-add-issue" class="view-section">
+      <div class="add-issue-wrap">
+        <article class="panel record-issue-card">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Record Machine Issue</h2>
+              <p class="panel-subtitle">Enter the machine tag, branch, serial number, hardware type, and issue details</p>
+            </div>
+          </div>
+
+          <form id="form-inline-machine-issue" class="modal-form">
+            <div class="timestamp-banner">
+              <span class="timestamp-label">Recorded Date &amp; Time</span>
+              <span id="inline-issue-live-timestamp" class="mono-id"></span>
+            </div>
+
+            <div class="officer-form-banner">
+              <span class="officer-form-label">IT Support Officer</span>
+              <div class="officer-form-value-wrap">
+                <span id="form-active-officer-name" class="officer-form-value">Not signed in</span>
+                <button type="button" id="btn-form-officer-login" class="btn-link-inline">Sign In</button>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-field">
+                <label for="record-machine-tag" class="field-label">Machine Tag</label>
+                <input
+                  type="text"
+                  id="record-machine-tag"
+                  class="input-control full-width mono-input"
+                  placeholder="e.g. ADB-LPT-0412"
+                  required
+                />
+              </div>
+              <div class="form-field">
+                <label for="record-branch-toggle" class="field-label">Branch</label>
+                <input type="hidden" id="record-branch" value="" />
+                <div class="branch-search-dropdown branch-search-dropdown-full" data-branch-dropdown="record-branch">
+                  <button type="button" id="record-branch-toggle" class="branch-dropdown-toggle" aria-expanded="false" aria-haspopup="listbox" aria-controls="record-branch-options">
+                    <span data-branch-label>Select a branch</span>
+                    <span aria-hidden="true">▾</span>
+                  </button>
+                  <div class="branch-dropdown-panel" hidden>
+                    <input
+                      type="search"
+                      class="input-control branch-dropdown-search"
+                      placeholder="Search branches..."
+                      aria-label="Search branches"
+                      autocomplete="off"
+                    />
+                    <div id="record-branch-options" class="branch-dropdown-options" role="listbox" aria-label="Branches"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div id="record-department-field" class="form-field">
+              <label for="record-department" class="field-label">Department (Head Office)</label>
+              <input
+                type="text"
+                id="record-department"
+                class="input-control full-width"
+                placeholder="e.g. Retail Banking, Finance, IT Operations..."
+                required
+              />
+            </div>
+
+            <div class="form-row">
+              <div class="form-field">
+                <label for="record-serial-number" class="field-label">Serial Number</label>
+                <input
+                  type="text"
+                  id="record-serial-number"
+                  class="input-control full-width mono-input"
+                  placeholder="e.g. 5CD3248K9M"
+                  required
+                />
+              </div>
+              <div class="form-field">
+                <label for="record-hardware-type" class="field-label">Hardware Type</label>
+                <select id="record-hardware-type" class="select-control full-width" required>
+                  <option value="Printer">Printer</option>
+                  <option value="System Unit">System Unit</option>
+                  <option value="Scanner">Scanner</option>
+                  <option value="Desktop">Desktop</option>
+                  <option value="Laptop">Laptop</option>
+                  <option value="Monitor">Monitor</option>
+                  <option value="Others">Others</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="record-jira-reference" class="field-label">Jira Reference</label>
+              <input
+                type="text"
+                id="record-jira-reference"
+                class="input-control full-width mono-input"
+                placeholder="e.g. ITSM-1234"
+              />
+            </div>
+
+            <div class="form-field">
+              <label for="record-issue-description" class="field-label">Hardware Issue / Maintenance Details</label>
+              <textarea id="record-issue-description" rows="4" class="textarea-control full-width" placeholder="Describe the machine fault, component issue, or maintenance required..." required></textarea>
+            </div>
+
+            <div class="form-actions-end">
+              <button type="submit" class="btn btn-primary">Record Machine Issue</button>
+            </div>
+          </form>
+        </article>
+      </div>
+    </section>
+
+  
+    <!-- VIEW 3: MACHINE ISSUES                                    -->
+    
+    <section id="view-inventory" class="view-section" hidden>
+      <div class="section-intro section-intro-split">
+        <div>
+          <p class="section-kicker">ADB IT Support Manager · Fleet Issue Tracking</p>
+          <h1 class="page-heading">Machine Issues</h1>
+        </div>
+        <div class="dashboard-intro-controls">
+          <button type="button" id="btn-add-issue-from-machines" class="btn btn-primary">Add Machine Issue</button>
+          <div class="branch-picker-wrap">
+            <label for="inv-branch-filter-toggle" class="branch-picker-label">Branch</label>
+            <input type="hidden" id="inv-branch-filter" value="ALL" />
+            <div class="branch-search-dropdown" data-branch-dropdown="inv-branch-filter">
+              <button type="button" id="inv-branch-filter-toggle" class="branch-dropdown-toggle" aria-expanded="false" aria-haspopup="listbox" aria-controls="inv-branch-filter-options">
+                <span data-branch-label>All Branches (Bank-Wide)</span>
+                <span aria-hidden="true">▾</span>
+              </button>
+              <div class="branch-dropdown-panel" hidden>
+                <input
+                  type="search"
+                  class="input-control branch-dropdown-search"
+                  placeholder="Search branches..."
+                  aria-label="Search machine issue branches"
+                  autocomplete="off"
+                />
+                <div id="inv-branch-filter-options" class="branch-dropdown-options" role="listbox" aria-label="Branches"></div>
+              </div>
+            </div>
+          </div>
+          <button type="button" id="btn-inv-my-issues" class="btn btn-secondary btn-filter-toggle" aria-pressed="false" hidden>My Issues</button>
+          <button type="button" id="btn-export-machines" class="btn btn-primary">Export CSV</button>
+        </div>
+      </div>
+
+      <article class="panel">
+        <div class="panel-header panel-header-wrap">
+          <div>
+            <h2 id="machines-table-title" class="panel-title">Recorded Machine Issues</h2>
+            <p id="machines-table-subtitle" class="panel-subtitle">Use the filters below to search, filter, and manage recorded machine issues</p>
+          </div>
+          <div class="filter-toolbar">
+            <div class="date-range-group" role="group" aria-label="Filter issues by recorded date range">
+              <label class="date-field">
+                <span class="date-field-label">From</span>
+                <input
+                  type="date"
+                  id="inv-date-from"
+                  class="input-control input-compact date-input"
+                  aria-label="Recorded from date"
+                />
+              </label>
+              <span class="date-range-sep" aria-hidden="true">&ndash;</span>
+              <label class="date-field">
+                <span class="date-field-label">To</span>
+                <input
+                  type="date"
+                  id="inv-date-to"
+                  class="input-control input-compact date-input"
+                  aria-label="Recorded to date"
+                />
+              </label>
+            </div>
+            <input
+              type="search"
+              id="inv-search-input"
+              class="input-control input-compact"
+              placeholder="Search tag, serial, hardware, officer..."
+              aria-label="Search recorded machine issues"
+            />
+            <select id="inv-officer-filter" class="select-control" aria-label="Filter by IT Support Officer">
+              <option value="ALL">All Officers</option>
+            </select>
+            <select id="inv-type-filter" class="select-control" aria-label="Filter by hardware type">
+              <option value="ALL">All Hardware Types</option>
+              <option value="Printer">Printer</option>
+              <option value="System Unit">System Unit</option>
+              <option value="Scanner">Scanner</option>
+              <option value="Desktop">Desktop</option>
+              <option value="Laptop">Laptop</option>
+              <option value="Monitor">Monitor</option>
+              <option value="Others">Others</option>
+            </select>
+            <select id="inv-issue-status-filter" class="select-control" aria-label="Filter by machine issue status">
+              <option value="ALL">All Issue Statuses</option>
+              <option value="Recorded">Recorded</option>
+              <option value="Issue in Progress">Issue in Progress</option>
+              <option value="Dispatch">Dispatch</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table responsive-table">
+            <thead>
+              <tr>
+                <th>Machine Tag</th>
+                <th>Serial No.</th>
+                <th>Hardware</th>
+                <th>Branch</th>
+                <th>Issue &amp; Work Note</th>
+                <th>Status</th>
+                <th>Officer</th>
+                <th>Recorded</th>
+                <th class="col-actions">Action</th>
+              </tr>
+            </thead>
+            <tbody id="inventory-tbody"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <polyline points="20 6 9 17 4 12"></polyline>
+    </svg>
+    <span id="toast-message">Action completed</span>
+  </div>
+
+  
+  <!-- MODAL: DISPATCH ISSUE FORM                                -->
+  
+  <div id="modal-dispatch" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="dispatch-modal-title" hidden>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h3 id="dispatch-modal-title" class="modal-title">Dispatch Machine</h3>
+          <p id="dispatch-modal-subtitle" class="modal-subtitle"></p>
+        </div>
+        <button type="button" class="modal-close close-modal" aria-label="Close modal">&times;</button>
+      </div>
+      <form id="form-dispatch-issue" class="modal-form">
+        <input type="hidden" id="dispatch-issue-id" />
+
+        <div class="timestamp-banner">
+          <span class="timestamp-label">Dispatched Date &amp; Time</span>
+          <span id="dispatch-live-timestamp" class="mono-id"></span>
+        </div>
+
+        <div class="officer-form-banner">
+          <span class="officer-form-label">Dispatch Officer</span>
+          <span id="dispatch-officer-name" class="officer-form-value">Not signed in</span>
+        </div>
+
+        <div class="dispatch-issue-preview" id="dispatch-issue-preview"></div>
+
+        <div class="form-field">
+          <label for="dispatch-waybill-number" class="field-label">Waybill Number</label>
+          <input
+            type="text"
+            id="dispatch-waybill-number"
+            class="input-control full-width mono-input"
+            placeholder="e.g. WB-2026-001234"
+            required
+          />
+        </div>
+
+        <div class="form-field">
+          <label for="dispatch-work-note" class="field-label">Work done note</label>
+          <textarea
+            id="dispatch-work-note"
+            rows="3"
+            class="textarea-control full-width"
+            placeholder="Describe what was done on the machine to resolve the issue..."
+            required
+          ></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary close-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Confirm Dispatch</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+
+  <!-- MODAL: IT SUPPORT OFFICER ACCOUNT                         -->
+  
+  <div id="modal-officer-account" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="officer-modal-title" hidden>
+    <div class="modal-dialog auth-dialog">
+      <div class="auth-modal-header">
+        <div class="auth-brand-row">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="30" height="22" viewBox="0 0 36 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M3 21.5C7.5 18.8 9.8 8.2 19.5 6.0C24.5 5.0 29.0 6.0 33 7.5C28.5 7.7 23.5 9.2 18.5 13.0C13.0 17.2 9.5 20.5 3 21.5Z" fill="#00684B"/>
+              <path d="M3 21.5C9.5 20.5 13.0 17.2 18.5 13.0C23.5 9.2 28.5 7.7 33 7.5C29.5 14.2 24.5 21.2 16.5 23.0C10.5 24.5 6.5 23.2 3 21.5Z" fill="#73BF26"/>
+            </svg>
+          </span>
+          <div>
+            <h3 id="officer-modal-title" class="modal-title">IT Support Officer Account</h3>
+            <p class="modal-subtitle">ADB IT Support Manager · Active Session</p>
+          </div>
+        </div>
+        <button type="button" class="modal-close close-modal" aria-label="Close modal">&times;</button>
+      </div>
+
+      <div class="auth-body">
+        <div class="auth-profile-card">
+          <div class="auth-avatar" id="auth-avatar-initials">IT</div>
+          <div class="auth-profile-info">
+            <div class="auth-profile-name" id="auth-profile-name">IT Support Officer</div>
+            <div class="auth-profile-email" id="auth-profile-email"></div>
+          </div>
+          <span class="status-badge status-good">IT Support Officer</span>
+        </div>
+
+        <p class="auth-profile-note">
+          Your officer name is attached automatically to every machine issue you record and remains visible through <strong>Issue in Progress</strong> and <strong>Dispatch</strong>.
+        </p>
+
+        <div class="auth-profile-actions">
+          <button type="button" class="btn btn-secondary close-modal">Close</button>
+          <button type="button" id="btn-officer-signout" class="btn btn-primary">Sign Out</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script defer src="{% static 'js/app.js' %}?v=20261205-add-machine-issue"></script>
+</body>
+</html>

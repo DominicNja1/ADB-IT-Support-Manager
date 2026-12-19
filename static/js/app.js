@@ -11,19 +11,6 @@ const HARDWARE_TYPES = [
 // =========================================================
 // STATE MANAGEMENT & API
 // =========================================================
-function normalizeIssueStatus(rawStatus) {
-  if (
-    rawStatus === 'Pending' ||
-    rawStatus === 'Working On' ||
-    rawStatus === 'Issue in Progress' ||
-    rawStatus === 'In Progress'
-  ) {
-    return 'Issue in Progress';
-  }
-  if (rawStatus === 'Dispatch') return 'Dispatch';
-  return 'Recorded';
-}
-
 function getCookie(name) {
   const entry = document.cookie
     .split('; ')
@@ -64,10 +51,7 @@ function replaceIssues(issues, branches) {
     throw new Error('The server returned an invalid branch entry.');
   }
   db = {
-    issues: issues.map((issue) => ({
-      ...issue,
-      issueStatus: normalizeIssueStatus(issue.issueStatus)
-    })),
+    issues,
     branches
   };
   populateBranchDropdowns();
@@ -87,8 +71,7 @@ let officerSession = null;
 let issueMyIssuesOnly = false;
 let currentView = 'issue';
 let toastTimer = null;
-let modalClockTimer = null;
-let inlineClockTimer = null;
+let liveTimestampTimer = null;
 
 // =========================================================
 // UTILITY HELPERS
@@ -111,14 +94,6 @@ function formatExactTimestamp(dateObj = new Date()) {
   const mm = String(dateObj.getMinutes()).padStart(2, '0');
   const ss = String(dateObj.getSeconds()).padStart(2, '0');
   return `${y}-${m}-${d} ${hh}:${mm}:${ss}`;
-}
-
-function formatTodayDate() {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
 }
 
 function getIssueStatusBadgeClass(status) {
@@ -376,32 +351,21 @@ function openMachinesDashboardFromIssue(options = 'ALL') {
 // =========================================================
 // VIEW 1: MACHINE ISSUE & STAGE SUMMARY CARDS (HOME)
 // =========================================================
-function startInlineClock() {
-  if (inlineClockTimer) clearInterval(inlineClockTimer);
+function startLiveTimestamp(elementId) {
+  stopLiveTimestamp();
   const update = () => {
-    const el = document.getElementById('inline-issue-live-timestamp');
+    const el = document.getElementById(elementId);
     if (el) el.textContent = formatExactTimestamp(new Date());
   };
   update();
-  inlineClockTimer = setInterval(update, 1000);
+  liveTimestampTimer = setInterval(update, 1000);
 }
 
-function issueMatchesOfficer(issue, officerFilter) {
-  if (!officerFilter || officerFilter === 'ALL') return true;
-  const targetName =
-    officerFilter === 'MY_ISSUES' ? officerSession?.name || '' : officerFilter;
-  if (!targetName) return false;
-  const targetLower = targetName.toLowerCase();
-  if (String(issue.handledBy || '').toLowerCase() === targetLower) return true;
-  if (String(issue.progressBy || '').toLowerCase() === targetLower) return true;
-  if (String(issue.dispatchedBy || '').toLowerCase() === targetLower) return true;
-  if (
-    Array.isArray(issue.workedBy) &&
-    issue.workedBy.some((n) => String(n || '').toLowerCase() === targetLower)
-  ) {
-    return true;
+function stopLiveTimestamp() {
+  if (liveTimestampTimer) {
+    clearInterval(liveTimestampTimer);
+    liveTimestampTimer = null;
   }
-  return false;
 }
 
 function populateOfficerFilterDropdown() {
@@ -446,33 +410,16 @@ function populateOfficerFilterDropdown() {
 
 async function handleInlineIssueSubmit(e) {
   e.preventDefault();
-  const machineTag = document.getElementById('record-machine-tag').value.trim().toUpperCase();
+  const machineTag = document.getElementById('record-machine-tag').value.trim();
   const branch = document.getElementById('record-branch').value;
   const departmentInput = document.getElementById('record-department');
   const department = branch === 'Head Office' && departmentInput
     ? departmentInput.value.trim()
     : '';
-  const serialNumber = document.getElementById('record-serial-number').value.trim().toUpperCase();
+  const serialNumber = document.getElementById('record-serial-number').value.trim();
   const hardwareType = document.getElementById('record-hardware-type').value;
   const jiraReference = document.getElementById('record-jira-reference').value.trim();
   const description = document.getElementById('record-issue-description').value.trim();
-
-  if (!machineTag || !serialNumber || !description) {
-    showToast('Please enter the machine tag, serial number, and issue details');
-    return;
-  }
-
-  if (!getAllBranches().includes(branch)) {
-    showToast('Choose a valid branch from the list');
-    document.getElementById('record-branch')?.focus();
-    return;
-  }
-
-  if (branch === 'Head Office' && !department) {
-    showToast('Please enter the Head Office department');
-    if (departmentInput) departmentInput.focus();
-    return;
-  }
 
   try {
     const result = await apiRequest('/api/issues/create/', 'POST', {
@@ -503,7 +450,6 @@ async function handleInlineIssueSubmit(e) {
 async function handleAddToProgress(issueId) {
   const issue = db.issues.find((item) => item.id === issueId);
   if (!issue) return;
-  if (normalizeIssueStatus(issue.issueStatus) !== 'Recorded') return;
 
   try {
     const result = await apiRequest(
@@ -536,19 +482,28 @@ function renderMachineIssueView() {
 
   const branchIssues = db.issues.filter((issue) => {
     if (branchFilter !== 'ALL' && issue.branch !== branchFilter) return false;
-    if (filterByMe && !issueMatchesOfficer(issue, 'MY_ISSUES')) return false;
+    if (filterByMe) {
+      const name = String(officerSession?.name || '').toLowerCase();
+      const workedBy = Array.isArray(issue.workedBy) ? issue.workedBy : [];
+      if (
+        String(issue.handledBy || '').toLowerCase() !== name &&
+        String(issue.progressBy || '').toLowerCase() !== name &&
+        String(issue.dispatchedBy || '').toLowerCase() !== name &&
+        !workedBy.some((officer) => String(officer).toLowerCase() === name)
+      ) return false;
+    }
     return true;
   });
 
   const totalCount = branchIssues.length;
   const recordedCount = branchIssues.filter(
-    (l) => normalizeIssueStatus(l.issueStatus) === 'Recorded'
+    (l) => l.issueStatus === 'Recorded'
   ).length;
   const inProgressCount = branchIssues.filter(
-    (l) => normalizeIssueStatus(l.issueStatus) === 'Issue in Progress'
+    (l) => l.issueStatus === 'Issue in Progress'
   ).length;
   const dispatchCount = branchIssues.filter(
-    (l) => normalizeIssueStatus(l.issueStatus) === 'Dispatch'
+    (l) => l.issueStatus === 'Dispatch'
   ).length;
 
   const subtitleEl = document.getElementById('issue-stage-subtitle');
@@ -616,7 +571,7 @@ function renderDashboardStatistics(scopedIssues) {
 
   scopedIssues.forEach((issue) => {
     const hw = issue.hardwareType || 'Others';
-    const isDispatched = normalizeIssueStatus(issue.issueStatus) === 'Dispatch';
+    const isDispatched = issue.issueStatus === 'Dispatch';
 
     if (!hwMap[hw]) hwMap[hw] = { total: 0, open: 0, dispatched: 0 };
     hwMap[hw].total += 1;
@@ -740,12 +695,6 @@ function renderDashboardStatistics(scopedIssues) {
 // =========================================================
 // VIEW 2: MACHINES ISSUES DASHBOARD (1-TO-1 WITH MACHINE ISSUE)
 // =========================================================
-function extractIsoDate(timestampStr) {
-  const raw = String(timestampStr || '').trim();
-  const match = raw.match(/^(\d{4}-\d{2}-\d{2})/);
-  return match ? match[1] : '';
-}
-
 function formatHumanDateWithDay(isoDateStr) {
   if (!isoDateStr) return '';
   const parts = isoDateStr.split('-').map(Number);
@@ -760,53 +709,26 @@ function formatHumanDateWithDay(isoDateStr) {
   });
 }
 
-function getFilteredDashboardIssues() {
+function getDashboardFilterParams() {
   const branchFilter = getBranchFilterValue('inv-branch-filter');
   const officerFilter = document.getElementById('inv-officer-filter')?.value || 'ALL';
   const startDate = document.getElementById('inv-date-from')?.value || '';
   const endDate = document.getElementById('inv-date-to')?.value || '';
-  const searchQ = (document.getElementById('inv-search-input')?.value || '').trim().toLowerCase();
+  const search = (document.getElementById('inv-search-input')?.value || '').trim();
   const typeFilter = document.getElementById('inv-type-filter')?.value || 'ALL';
   const issueStatusFilter = document.getElementById('inv-issue-status-filter')?.value || 'ALL';
-
-  const scopedIssues = db.issues.filter((issue) => {
-    if (branchFilter !== 'ALL' && issue.branch !== branchFilter) return false;
-    if (!issueMatchesOfficer(issue, officerFilter)) return false;
-
-    if (startDate || endDate) {
-      const logDate = extractIsoDate(issue.timestamp);
-      if (!logDate) return false;
-      if (startDate && logDate < startDate) return false;
-      if (endDate && logDate > endDate) return false;
-    }
-
-    return true;
-  });
-
-  const tableIssues = scopedIssues.filter((issue) => {
-    const status = normalizeIssueStatus(issue.issueStatus);
-    if (typeFilter !== 'ALL' && issue.hardwareType !== typeFilter) return false;
-    if (issueStatusFilter !== 'ALL' && status !== issueStatusFilter) return false;
-
-    if (searchQ) {
-      const workedList = Array.isArray(issue.workedBy) ? issue.workedBy.join(' ') : '';
-      const haystack = `${issue.id} ${issue.machineTag} ${issue.serialNumber || ''} ${issue.hardwareType} ${issue.branch} ${issue.department || ''} ${issue.handledBy || ''} ${issue.progressBy || ''} ${issue.dispatchedBy || ''} ${workedList} ${status} ${issue.summary} ${issue.dispatchNote || ''} ${issue.jiraReference || ''} ${issue.waybillNumber || ''}`.toLowerCase();
-      if (!haystack.includes(searchQ)) return false;
-    }
-    return true;
-  });
-
   return {
     branchFilter,
     officerFilter,
     startDate,
     endDate,
-    scopedIssues,
-    tableIssues
+    search,
+    typeFilter,
+    issueStatusFilter
   };
 }
 
-function renderInventoryView() {
+async function renderInventoryView() {
   populateBranchDropdowns();
   populateOfficerFilterDropdown();
 
@@ -814,10 +736,8 @@ function renderInventoryView() {
     branchFilter,
     officerFilter,
     startDate,
-    endDate,
-    scopedIssues,
-    tableIssues
-  } = getFilteredDashboardIssues();
+    endDate
+  } = getDashboardFilterParams();
 
   const invMyBtn = document.getElementById('btn-inv-my-issues');
   if (invMyBtn) {
@@ -828,7 +748,7 @@ function renderInventoryView() {
     invMyBtn.textContent = isMyActive ? 'Showing: My Issues' : 'My Issues';
   }
 
-  const totalMachineIssues = scopedIssues.length;
+  const filters = getDashboardFilterParams();
 
   let dateRangeLabel = '';
   if (startDate && endDate) {
@@ -872,11 +792,30 @@ function renderInventoryView() {
   }
 
   const tbody = document.getElementById('inventory-tbody');
+  let tableIssues = [];
+  try {
+    const params = new URLSearchParams({
+      branch: filters.branchFilter,
+      officer: filters.officerFilter,
+      start_date: filters.startDate,
+      end_date: filters.endDate,
+      hardware_type: filters.typeFilter,
+      issue_status: filters.issueStatusFilter,
+      search: filters.search
+    });
+    const response = await fetch(`/api/issues/?${params}`, { credentials: 'same-origin' });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || 'Unable to load filtered issues.');
+    tableIssues = payload.issues;
+  } catch (error) {
+    showToast(error.message);
+  }
+
   if (tableIssues.length === 0) {
     tbody.innerHTML = `
       <tr>
         <td colspan="9" class="empty-cell">${
-          totalMachineIssues === 0
+          db.issues.length === 0
             ? 'Total Machine Issues is 0. Record an issue from the Add Machine Issue tab to populate this view.'
             : 'No machine issues match the selected branch, date range, or filter criteria.'
         }</td>
@@ -894,7 +833,7 @@ function renderInventoryView() {
 
   tbody.innerHTML = tableIssues
     .map((issue) => {
-      const status = normalizeIssueStatus(issue.issueStatus);
+      const status = issue.issueStatus;
 
       let rowActionHtml = '';
       if (status === 'Recorded') {
@@ -984,105 +923,56 @@ function renderInventoryView() {
     .join('');
 }
 
-function exportMachinesCsv() {
-  const { branchFilter, startDate, endDate, tableIssues } = getFilteredDashboardIssues();
-  const headers = [
-    'Issue ID',
-    'Recorded Date',
-    'Progress Date',
-    'Dispatch Date',
-    'Status',
-    'Status Updated At',
-    'Branch',
-    'Department',
-    'Machine Tag',
-    'Serial Number',
-    'Hardware Type',
-    'Jira Reference',
-    'Waybill Number',
-    'Issue Details',
-    'Work done note',
-    'Recorded Officer',
-    'Progress Officer',
-    'Dispatch Officer'
-  ];
+async function exportMachinesCsv() {
+  const filters = getDashboardFilterParams();
 
-  const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+  const params = new URLSearchParams({
+    branch: filters.branchFilter,
+    officer: filters.officerFilter,
+    start_date: filters.startDate,
+    end_date: filters.endDate,
+    hardware_type: filters.typeFilter,
+    issue_status: filters.issueStatusFilter,
+    search: filters.search
+  });
 
-  const rows = tableIssues.map((l) =>
-    [
-      l.id,
-      l.timestamp,
-      l.progressAt || '',
-      l.dispatchAt || '',
-      normalizeIssueStatus(l.issueStatus),
-      l.statusUpdatedAt || '',
-      l.branch,
-      l.branch === 'Head Office' ? l.department || '' : '',
-      l.machineTag,
-      l.serialNumber || '',
-      l.hardwareType,
-      l.jiraReference || '',
-      l.waybillNumber || '',
-      l.summary,
-      l.dispatchNote || '',
-      l.handledBy || '',
-      l.progressBy || '',
-      l.dispatchedBy || ''
-    ]
-      .map(escapeCsv)
-      .join(',')
-  );
+  try {
+    const response = await fetch(`/api/issues/export/csv/?${params}`, {
+      credentials: 'same-origin'
+    });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new Error(payload.error || 'Unable to export machine issues.');
+    }
 
-  const csvContent = [headers.map(escapeCsv).join(','), ...rows].join('\n');
-  const blob = new Blob(['\uFEFF', csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  const slug =
-    branchFilter === 'ALL'
-      ? 'all-branches'
-      : branchFilter.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  const dateSlug =
-    startDate && endDate
-      ? `-${startDate}-to-${endDate}`
-      : startDate
-      ? `-from-${startDate}`
-      : endDate
-      ? `-to-${endDate}`
-      : `-${formatTodayDate()}`;
-  link.href = url;
-  link.download = `adb-machines-issues-dashboard-${slug}${dateSlug}.csv`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-  showToast(`Exported ${tableIssues.length} issue record${tableIssues.length === 1 ? '' : 's'} to CSV`);
+    const blob = await response.blob();
+    const contentDisposition = response.headers.get('Content-Disposition') || '';
+    const filenameMatch = contentDisposition.match(/filename=\"([^\"]+)\"/);
+    const filename = filenameMatch ? filenameMatch[1] : 'adb-machines-issues-dashboard.csv';
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    const exportedCount = Number(response.headers.get('X-Export-Count')) || 0;
+    showToast(
+      `Exported ${exportedCount} issue record${exportedCount === 1 ? '' : 's'} to CSV`
+    );
+  } catch (error) {
+    showToast(error.message);
+  }
 }
 
 // =========================================================
 // DISPATCH MODAL HANDLERS
 // =========================================================
-function startLiveTimestamp(elementId) {
-  stopLiveTimestamp();
-  const update = () => {
-    const el = document.getElementById(elementId);
-    if (el) el.textContent = formatExactTimestamp(new Date());
-  };
-  update();
-  modalClockTimer = setInterval(update, 1000);
-}
-
-function stopLiveTimestamp() {
-  if (modalClockTimer) {
-    clearInterval(modalClockTimer);
-    modalClockTimer = null;
-  }
-}
-
 function openDispatchModal(issueId) {
   const issue = db.issues.find((item) => item.id === issueId);
   if (!issue) return;
-  if (normalizeIssueStatus(issue.issueStatus) !== 'Issue in Progress') return;
 
   const branchLabel =
     issue.branch === 'Head Office' && issue.department
@@ -1141,16 +1031,6 @@ async function handleDispatchSubmit(e) {
   const issueId = document.getElementById('dispatch-issue-id').value;
   const workNote = document.getElementById('dispatch-work-note').value.trim();
   const waybillNumber = document.getElementById('dispatch-waybill-number').value.trim();
-
-  if (!workNote) {
-    showToast('Please enter the work done note');
-    return;
-  }
-  if (!waybillNumber) {
-    showToast('Please enter the waybill number');
-    document.getElementById('dispatch-waybill-number').focus();
-    return;
-  }
 
   const issue = db.issues.find((item) => item.id === issueId);
   if (!issue) return;
@@ -1269,11 +1149,6 @@ async function handleHomeLoginSubmit(e) {
   const identifier = (document.getElementById('home-login-identifier')?.value || '').trim();
   const password = document.getElementById('home-login-password')?.value || '';
 
-  if (!identifier || !password) {
-    showHomeLoginError('Please enter your work email or full name and your password.');
-    return;
-  }
-
   try {
     const result = await apiRequest('/api/login/', 'POST', {
       identifier,
@@ -1330,7 +1205,7 @@ async function handleOfficerSignOut() {
 // EVENT WIRING
 // =========================================================
 function init() {
-  startInlineClock();
+  startLiveTimestamp('inline-issue-live-timestamp');
   currentView = getViewFromLocation();
   window.history.pushState(
     { supportManager: true, view: currentView },

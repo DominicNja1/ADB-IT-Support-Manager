@@ -201,3 +201,134 @@ class RepeatedMachineIssueTests(TestCase):
         self.assertEqual(serialized['progressBy'], self.user.name)
         self.assertEqual(serialized['dispatchedBy'], self.user.name)
 
+    def test_server_rejects_missing_login_fields(self):
+        self.client.logout()
+        response = self.client.post('/api/login/', {'identifier': '', 'password': ''})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('Enter your email', response.json()['error'])
+
+    def test_server_normalizes_serial_number_and_rejects_incomplete_dispatch(self):
+        create_response = self.client.post(
+            '/api/issues/create/',
+            {
+                'machine_tag': 'ADB-SERVER-001',
+                'serial_number': ' lower-case-sn ',
+                'branch': 'Head Office',
+                'department': 'IT',
+                'hardware_type': 'Laptop',
+                'summary': 'Server validation test',
+            },
+        )
+        self.assertEqual(create_response.status_code, 201)
+        issue_id = create_response.json()['issue']['id']
+        self.assertEqual(create_response.json()['issue']['serialNumber'], 'LOWER-CASE-SN')
+
+        progress_response = self.client.post(
+            f'/api/issues/{issue_id}/status/',
+            {'status': 'Issue in Progress'},
+        )
+        self.assertEqual(progress_response.status_code, 200)
+
+        dispatch_response = self.client.post(
+            f'/api/issues/{issue_id}/status/',
+            {'status': 'Dispatch', 'dispatch_note': '', 'waybill_number': ''},
+        )
+        self.assertEqual(dispatch_response.status_code, 400)
+        self.assertIn('work done note', dispatch_response.json()['error'])
+
+    def test_server_rejects_invalid_issue_status_transition(self):
+        create_response = self.client.post(
+            '/api/issues/create/',
+            {
+                'machine_tag': 'ADB-TRANSITION-001',
+                'serial_number': 'TRANSITION-SN',
+                'branch': 'Head Office',
+                'department': 'IT',
+                'hardware_type': 'Laptop',
+                'summary': 'Invalid transition test',
+            },
+        )
+        issue_id = create_response.json()['issue']['id']
+
+        response = self.client.post(
+            f'/api/issues/{issue_id}/status/',
+            {'status': 'Dispatch'},
+        )
+        self.assertEqual(response.status_code, 409)
+        self.assertIn('not allowed', response.json()['error'])
+
+
+class MachineIssueCsvExportTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            email='export@example.com',
+            name='Export Officer',
+            role='IT Support',
+            password='test-password',
+        )
+        self.client.force_login(self.user)
+        response = self.client.post(
+            '/api/issues/create/',
+            {
+                'machine_tag': 'ADB-CSV-001',
+                'serial_number': 'CSV-SERIAL-001',
+                'branch': 'Head Office',
+                'department': 'Finance',
+                'hardware_type': 'Laptop',
+                'summary': 'CSV export test',
+                'jira_reference': 'ITSM-CSV',
+            },
+        )
+        self.issue_id = response.json()['issue']['id']
+
+    def test_filtered_issue_api_applies_dashboard_filters(self):
+        response = self.client.get(
+            '/api/issues/',
+            {
+                'branch': 'Head Office',
+                'officer': 'MY_ISSUES',
+                'hardware_type': 'Laptop',
+                'issue_status': 'Recorded',
+                'search': 'CSV-SERIAL',
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        issues = response.json()['issues']
+        self.assertEqual(len(issues), 1)
+        self.assertEqual(issues[0]['id'], self.issue_id)
+
+    def test_export_requires_authentication(self):
+        self.client.logout()
+        response = self.client.get('/api/issues/export/csv/')
+        self.assertEqual(response.status_code, 401)
+
+    def test_export_returns_filtered_csv_for_current_issue(self):
+        response = self.client.get(
+            '/api/issues/export/csv/',
+            {
+                'branch': 'Head Office',
+                'officer': 'MY_ISSUES',
+                'hardware_type': 'Laptop',
+                'issue_status': 'Recorded',
+                'search': 'CSV-SERIAL',
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'text/csv; charset=utf-8')
+        self.assertEqual(response['X-Export-Count'], '1')
+        self.assertIn('attachment;', response['Content-Disposition'])
+        content = response.content.decode('utf-8-sig')
+        self.assertIn('Issue ID', content)
+        self.assertIn(self.issue_id, content)
+        self.assertIn('CSV-SERIAL-001', content)
+        self.assertIn('ITSM-CSV', content)
+
+    def test_export_rejects_invalid_date_filter(self):
+        response = self.client.get(
+            '/api/issues/export/csv/',
+            {'start_date': 'not-a-date'},
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('YYYY-MM-DD', response.json()['error'])
+
